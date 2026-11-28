@@ -152,6 +152,23 @@ mod view_cap_tests {
     }
 
     #[test]
+    fn the_marker_itself_is_never_counted_as_a_dropped_bubble() {
+        let mut v: Vec<Msg> = std::iter::once(msg("welcome", "w"))
+            .chain((0..App::MAX_VIEW).map(|i| msg("user", &format!("line {i}"))))
+            .collect();
+        let mut h = 1usize;
+        App::cap_view(&mut v, &mut h);
+        assert_eq!(v.len(), App::MAX_VIEW + 1);
+        assert!(v[1].text.contains("Dropped 1 older bubble from this view"), "{}", v[1].text);
+        // Settled at the cap: trimming again can only replace the marker, so it must not claim a
+        // bubble went when none did (found 2026-11-28).
+        App::cap_view(&mut v, &mut h);
+        assert_eq!(v.len(), App::MAX_VIEW + 1);
+        assert!(v[1].text.contains("Dropped 1 older bubble from this view"), "{}", v[1].text);
+        assert!(v.iter().any(|m| m.text == "line 1"), "no real bubble went");
+    }
+
+    #[test]
     fn a_zero_watermark_stays_zero() {
         let mut v: Vec<Msg> = std::iter::once(msg("welcome", "w"))
             .chain((0..App::MAX_VIEW + 3).map(|i| msg("user", &format!("x{i}"))))
@@ -1925,15 +1942,26 @@ fn cap_view(msgs: &mut Vec<Msg>, hist_from: &mut usize) {
     let drop = msgs.len() - App::MAX_VIEW;
     // Never eat the welcome line (index 0); drop the oldest after it.
     let end = (1 + drop).min(msgs.len());
+    // At the cap the only thing left to drop can be the previous marker itself. Counting it as a
+    // dropped bubble would say "Dropped 1 older bubbles" when no bubble went (found 2026-11-28).
+    let old_note = msgs[1..end].iter().find(|m| m.kind == "restored").map(|m| m.text.clone());
+    let gone = msgs[1..end].iter().filter(|m| m.kind != "restored").count();
     msgs.drain(1..end);
-    let gone = end - 1;
     if *hist_from > 0 {
-        *hist_from = hist_from.saturating_sub(gone).max(1);
+        *hist_from = hist_from.saturating_sub(end - 1).max(1);
     }
+    let text = match (gone, old_note) {
+        (0, Some(old)) => old,
+        (0, None) => return,
+        (n, _) => format!(
+            "Dropped {n} older bubble{} from this view to keep Pawline responsive. Nothing was deleted: the saved conversation file (when on) keeps the newest lines, and this only trims what you see.",
+            if n == 1 { "" } else { "s" }
+        ),
+    };
     msgs.insert(1, Msg {
         user: false,
         kind: "restored".into(),
-        text: format!("Dropped {gone} older bubbles from this view to keep Pawline responsive. Nothing was deleted: the saved conversation file (when on) keeps the newest lines, and this only trims what you see."),
+        text,
         md: false,
         thumb: None,
         quote: None,

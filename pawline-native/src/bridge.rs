@@ -1211,6 +1211,20 @@ fn handle_text_inner(state: &mut UiState, input: &str) -> UiReply {
         if matches!(low, "forget our chat" | "clear our chat" | "forget this chat" | "forget our conversation" | "new chat" | "new conversation") {
             state.online_ctx.clear();
             state.online_pending = None;
+            // Item 19, last bullet: a new conversation must not leave an earlier card's plan alive
+            // behind a cleared view. The plan lives in engine state, not the view, so without this a
+            // later "yes" could run something the user can no longer see. Found 2026-11-28.
+            state.pending = None;
+            state.pending_request = None;
+            state.confirm_preview.clear();
+            state.organize_pending = None;
+            state.action_delete_pending = None;
+            state.check_url_pending = None;
+            state.llama_setup_pending = false;
+            #[cfg(all(feature = "laya", not(windows)))]
+            {
+                state.laya_setup_pending = false;
+            }
             if matches!(low, "new chat" | "new conversation") {
                 state.chat = Default::default();
                 // Must RETURN here: "new" is a create verb, so falling through would make a file
@@ -3455,6 +3469,34 @@ mod memory_tests {
             let r = handle_text(&mut st, p);
             assert_eq!(r.kind, "delhist", "{p}: {}", r.text);
         }
+    }
+
+    #[test]
+    fn a_card_open_before_a_new_conversation_cannot_run_after_it() {
+        // Item 19, last bullet: old context must not cause unintended actions in a new
+        // conversation. The card's plan lives in engine state, so starting a new conversation
+        // has to drop it, not leave it alive off screen.
+        let root = org_root("newconv-pending");
+        std::fs::create_dir_all(root.join("kp")).unwrap();
+        let mut st = new_state(root.clone());
+        let r = handle_text(&mut st, "delete the folder kp");
+        assert_eq!(r.kind, "confirm", "{}", r.text);
+        assert!(st.pending.is_some(), "the card holds the plan");
+        let n = handle_text(&mut st, "new conversation");
+        assert_eq!(n.kind, "clearchat", "{}", n.text);
+        assert!(st.pending.is_none(), "a new conversation must not leave the old card pending: {} {}", n.kind, n.text);
+        assert!(st.pending_request.is_none(), "nor its request wording");
+        for p in ["yes", "do it", "approve", "ok"] {
+            let a = handle_text(&mut st, p);
+            assert!(!a.text.contains("Deleted"), "{p}: {}", a.text);
+            assert!(root.join("kp").exists(), "{p}: old context may not delete anything");
+            // A fresh card is allowed (it needs a click); an inherited one is not.
+            if st.pending.is_some() {
+                let _ = cancel(&mut st);
+                assert!(root.join("kp").exists(), "{p}: cancelling a fresh card deletes nothing");
+            }
+        }
+        assert!(root.join("kp").exists(), "old context may not delete anything");
     }
 
     #[test]
