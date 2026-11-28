@@ -36,7 +36,7 @@ Legend: DONE = done for the scope written, not hardware-verified. PARTIAL = some
 | 22 | Windows compatibility | old 8 | PARTIAL: builds, never run (runtime gate) |
 | 23 | Linux desktop verification | old 7 | PARTIAL: XFCE and KDE X11 headless; niri and KDE Wayland open (runtime gate) |
 | 24 | Update and maintenance | section 24 | PARTIAL: "version" / "what version is this" answers with the build version and says plainly that Pawline never updates itself or checks in the background; the changelog exists (docs/CHANGELOG.md) and the design notes are in docs/UPDATE-DESIGN.md. Open: a real safe-update mechanism and rollback, which need a release channel and signing the user has not approved |
-| 25 | Documentation | section 27 | OPEN (drafted alongside) |
+| 25 | Documentation | section 27 | DONE (draft, honest about what is unverified): docs/USER-GUIDE-DRAFT.md covers install from a test build (binary + SHA256SUMS, chmod, glibc-only, unsigned, no autostart), clean uninstall from a verified file inventory, build, the 13 settings rows, offline, platforms and limits, troubleshooting, and the commands added 2026-11-28; docs/CHANGELOG.md has an Unreleased section for the current line; docs/DEPENDENCY-LICENCES.md, FILE-OPERATIONS.md, HOTKEYS.md, LLAMA-SERVER.md and REUSE.md are current. Open: a real-install file diff and the N5010 sections, both runtime gates |
 | 26 | Real-world testing | section 28 | OPEN (runtime gate: actual N5010) |
 | 27 | Final integration | old 10 | OPEN |
 | 28 | Packaging | old 10 | OPEN (no installer or signing is authorized) |
@@ -171,7 +171,7 @@ Status: OPEN (design in docs/UPDATE-DESIGN.md, nothing built). No update server 
 - Supported platforms and known limitations.
 - Troubleshooting guide.
 - How to uninstall cleanly without leaving unwanted files.
-Status: OPEN (PARTIAL draft in docs/USER-GUIDE-DRAFT.md), drafted alongside the features. The uninstall guide is written from a verified inventory of the files, folders, models and settings Pawline
+Status: DONE as a draft (2026-11-28): docs/USER-GUIDE-DRAFT.md now has an install section (a test build is one unsigned binary plus SHA256SUMS.txt, glibc-only, no installer, no autostart; uninstall = binary + data folder), alongside the uninstall, build, settings, offline, platforms/limits and troubleshooting sections and the commands added 2026-11-28. Still owed and marked UNVERIFIED: a real-install file diff and anything N5010. Earlier draft notes: The uninstall guide is written from a verified inventory of the files, folders, models and settings Pawline
 really creates; user-created documents are kept by default. 2026-11-26 sync: the file inventory now names every retained chat file (history.txt, history-named-*.txt, history-archived-*.txt, current-conversation - all plain text, all removed by OFF or "delete our saved conversation"), and a Settings section lists all 12 rows with defaults, the reset semantics and the keyboard paths (Ctrl+,, Ctrl+C/V, Ctrl+R). The inventory wording was re-checked against history.rs.
 
 ## 26. Real-world testing (user section 28)

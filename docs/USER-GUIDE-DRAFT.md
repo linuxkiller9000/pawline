@@ -31,6 +31,19 @@ Files the user asks Pawline to create or move (documents, folders, decks) are th
 4. Delete .local/share/pawline/ inside your working folder (the undo journal, the Pawline trash and wallpaper copies). Check trash/ first if you want anything back.
 5. Nothing else is written by Pawline itself. Verified by a sandbox before/after file diff with temporary folders (2026-11-26); a real-install diff is still owed before release.
 
+## Install a test build (Linux, no installer)
+There is no installer, no package and no auto-update. A test build is a single executable attached to a
+GitHub pre-release (assets: `pawline-<tag>-linux-x86_64` and `SHA256SUMS.txt`):
+1. Download both files from the release page.
+2. Check the hash: `sha256sum pawline-<tag>-linux-x86_64` must equal the line in `SHA256SUMS.txt`.
+3. Make it runnable and start it: `chmod +x pawline-<tag>-linux-x86_64` then `./pawline-<tag>-linux-x86_64`
+   (rename it to `pawline` if you like). Put it somewhere on your `PATH` if you want to start it by name,
+   including the `pawline --ctl show` / `pawline --ctl stop` shortcuts described in docs/HOTKEYS.md.
+4. It needs only glibc: the build job fails if the binary needs anything else. It does not create a
+   desktop entry, an autostart entry or a Start Menu entry, and it does not ask for root.
+The binary is unsigned (no signing is authorized), so your desktop may warn about an unknown program.
+Uninstalling is deleting the binary plus the data folder - see "Clean uninstall" above.
+
 ## Build
 cargo build --release -p pawline-native (Linux, needs the native libraries of the AI engine; see README.md). The sandbox build needed pkg-config paths and a static engine library; exact environment is in docs/WAYLAND-SMOKE.md and the shipping notes. Windows: cross-build check only, never run.
 

@@ -7,6 +7,32 @@ in Settings). Version numbers are the `pawline-native` Cargo package version.
 Dates are the git tag dates. Entries describe intent at a theme level; the git
 history is the exact record.
 
+## Unreleased - development line since v0.3.0-test.1 (2026-11-28)
+
+Not released, not tagged. Sandbox-verified only (headless X11/Wayland); unverified on the N5010, on
+real audio and on Windows. Grouped by theme; git history is the exact record.
+
+- Verification: after a plan runs, each step is read back from disk (`pawline-core/src/verify.rs`), and a
+  step the disk disagrees with is reported in plain words with "undo all" offered. Steps with no local
+  state to read are reported as not checkable, not as verified. Ported from JARVIS (MIT, docs/REUSE.md).
+- Risk tiers (`pawline-core/src/policy.rs`): every operation is classified once, and
+  `Operation::needs_confirmation` delegates to it, so a new operation cannot default to "no card".
+- Action history: "did that work?" / "what did you just do" lists the newest file changes with the disk
+  read back for each, read-only. Ported from JARVIS's action history.
+- Keys: `pawline --ctl show` and `pawline --ctl stop`, with the plain statement that Pawline cannot grab
+  keys on Wayland and the desktop owns the shortcut (docs/HOTKEYS.md, niri binds included).
+- Settings: "remove llama server" names the folder Pawline installed and its size, and only Approve
+  deletes it. The llama.cpp pin moved to build b12830 with its release sha256 and byte size, and a
+  sandbox install was verified end to end (docs/LLAMA-SERVER.md).
+- Safety: files inside `.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`, `.password-store`, keychains,
+  browser profiles and wallets are refused by path, and the confinement is re-checked at execution time,
+  so a folder swapped for a symlink between the card and the click is refused (docs/FILE-OPERATIONS.md).
+  A new conversation now drops any open card's plan.
+- Answers: "version" / "what version is this" gives the build version and says plainly that Pawline
+  never updates itself or checks for updates in the background.
+- Documentation: docs/DEPENDENCY-LICENCES.md (300 packages, plus a file-level check of the whole tree:
+  no GPL/AGPL in tree), docs/FILE-OPERATIONS.md, docs/HOTKEYS.md, and this guide's install section.
+
 ## v0.3.0-test.1 - 2026-11-26 (test pre-release)
 
 Test pre-release cut for real-hardware testing. Sandbox-verified only
