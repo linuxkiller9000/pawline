@@ -553,6 +553,13 @@ struct App {
     /// exists: if the share fails it goes back into the box instead of being sent blind.
     share_held: Option<String>,
     t0: std::time::Instant,
+    /// Last frame's time spent on the background gradient, for the PAWLINE_PERF breakdown.
+    bg_ms: std::cell::Cell<f64>,
+    /// Background cache: (width, height, theme, drift phase). The gradient depends on nothing else,
+    /// and evaluating it per pixel on every frame was the bulk of a frame's paint time (measured in
+    /// the sandbox, debug build, 1024x768: 93.9 ms of 128.2 ms paint). The phase is quantised to
+    /// 250 ms, which the slow drift cannot make visible.
+    bg_cache: Option<(u32, u32, usize, u32, Pixmap)>,
     r_gear: (f32, f32, f32, f32),
     input_w: f32,
     tx: mpsc::Sender<Req>,
@@ -774,6 +781,8 @@ impl App {
             return;
         }
         let (w, h) = (self.w, self.h);
+        let perf = std::env::var_os("PAWLINE_PERF").is_some();
+        let t_paint = std::time::Instant::now();
         let mut pm = Pixmap::new(w, h).unwrap();
         if !self.expanded && self.bar {
             self.draw_bar(&mut pm);
@@ -782,12 +791,21 @@ impl App {
         } else {
             self.draw_card(&mut pm);
         }
+        let paint_ms = t_paint.elapsed().as_secs_f64() * 1000.0;
         if self.xb.is_some() {
             let first = !self.xb.as_ref().unwrap().is_shown();
             self.x_place();
             let x = self.xb.as_mut().unwrap();
             x.show();
+            let t_present = std::time::Instant::now();
             x.present(&pm);
+            if perf {
+                eprintln!(
+                    "PERF paint_ms={paint_ms:.1} bg_ms={:.1} present_ms={:.1}",
+                    self.bg_ms.get(),
+                    t_present.elapsed().as_secs_f64() * 1000.0
+                );
+            }
             if first || self.expanded {
                 x.focus();
             }
@@ -825,8 +843,18 @@ impl App {
     }
 
     /// Panel background: a three-colour diagonal gradient whose colours fade into each other, drifting slowly.
-    fn fill_bg(&self, pm: &mut Pixmap, w: f32, h: f32) {
+    fn fill_bg(&mut self, pm: &mut Pixmap, w: f32, h: f32) {
+        let t_bg = std::time::Instant::now();
         let th = self.th();
+        let phase = if self.drift_on() { (self.t0.elapsed().as_millis() / 250) as u32 } else { 0 };
+        let key = (pm.width(), pm.height(), self.settings.theme, phase);
+        if let Some((cw, ch, ct, cp, cache)) = &self.bg_cache {
+            if (*cw, *ch, *ct, *cp) == key && cache.width() == pm.width() && cache.height() == pm.height() {
+                pm.data_mut().copy_from_slice(cache.data());
+                self.bg_ms.set(t_bg.elapsed().as_secs_f64() * 1000.0);
+                return;
+            }
+        }
         let off = theme::drift_offset(self.t0.elapsed().as_secs_f32(), w, self.drift_on());
         let c = |k: usize| Color::from_rgba8(th.bg[k].0, th.bg[k].1, th.bg[k].2, 245);
         let g = LinearGradient::new(
@@ -842,7 +870,11 @@ impl App {
             Some(g) => p.shader = g,
             None => p.set_color_rgba8(th.bg[0].0, th.bg[0].1, th.bg[0].2, 245),
         }
-        pm.fill_path(&rrect(0.0, 0.0, w, h, 18.0), &p, FillRule::Winding, Transform::identity(), None);
+        let mut built = Pixmap::new(pm.width(), pm.height()).unwrap();
+        built.fill_path(&rrect(0.0, 0.0, w, h, 18.0), &p, FillRule::Winding, Transform::identity(), None);
+        pm.data_mut().copy_from_slice(built.data());
+        self.bg_cache = Some((key.0, key.1, key.2, key.3, built));
+        self.bg_ms.set(t_bg.elapsed().as_secs_f64() * 1000.0);
     }
 
     fn settings_rows(&self) -> usize {
@@ -4257,6 +4289,8 @@ fn main() {
         model_prompt: None,
         share_held: None,
         t0: std::time::Instant::now(),
+        bg_ms: std::cell::Cell::new(0.0),
+        bg_cache: None,
         r_gear: (0.0, 0.0, 0.0, 0.0),
         input_w: 300.0,
         tx: req_tx,
