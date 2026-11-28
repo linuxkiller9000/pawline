@@ -31,7 +31,7 @@ Legend: DONE = done for the scope written, not hardware-verified. PARTIAL = some
 | 17 | Filesystem safety stress testing | section 20 | PARTIAL: stress slice 1, gap list, slice 3, and undo-after-external-change coverage (slice 4, 2026-11-28) |
 | 18 | Performance and resource management | section 21 | OPEN |
 | 19 | Conversation management | section 22 | DONE for tested Linux scope: new/clear conversation, opt-in persistence, named conversations, switch, list, search, export, delete one and delete all (each with its own card), the view cap with an honest drop note, and a test that old context cannot act |
-| 20 | Settings and customization | section 23 | OPEN |
+| 20 | Settings and customization | section 23 | PARTIAL: settings screen with 13 rows (theme, text size, reduced motion, drift, speak, speech rate, voice, microphone block, offline, file changes, saved conversation, AI suggestions, screen/voice model files), all saved in ui-settings.txt with bad-value fallbacks, "reset settings" restores look settings only and leaves the safety switches alone; model download exists as the llama-server install card with a pinned sha256. Open: model remove/update, model integrity for GGUF/whisper (no pinned hashes exist to check against), voice/language beyond the espeak list |
 | 21 | Security audit | section 26 | OPEN |
 | 22 | Windows compatibility | old 8 | PARTIAL: builds, never run (runtime gate) |
 | 23 | Linux desktop verification | old 7 | PARTIAL: XFCE and KDE X11 headless; niri and KDE Wayland open (runtime gate) |
@@ -133,7 +133,13 @@ machine or on Windows.
 - Model management: download, remove, update, verify integrity.
 - Restore default settings.
 - Settings survive updates.
-Status: OPEN. Existing: a small settings file (ui-settings.txt) and a theme choice; no model management or integrity verification yet.
+Status: PARTIAL (2026-11-28). Exists: the settings screen with 13 keyboard-driven rows and ui-settings.txt persistence (bad values fall back to defaults;
+"reset settings" touches look settings only and deliberately leaves offline mode, microphone block, file-changes block, saved-conversation switch and reduced
+motion alone, so an accessibility or safety choice is never silently undone). Themes, text size, animations (drift + reduced motion), voice, speech rate and the
+AI-suggestion switch are all adjustable there. Model management: the llama-server install card downloads with a pinned sha256 and refuses a mismatch, and the
+screen/voice model rows point at files the user already has. Open, stated honestly: there is no model remove or update action, and no integrity check for
+GGUF/whisper model files, because Pawline has no pinned hashes for them - adding a check without a pin would be a claim, not a check. Also open: languages
+beyond the espeak voice list, and a settings screen for Arabic.
 
 ## 21. Security audit (user section 26)
 - Review every file operation and permission boundary.
