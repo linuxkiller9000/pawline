@@ -68,6 +68,14 @@ source, which is why this is recorded as an adopted *idea* rather than a port.
   "what did you do", "action history", "show my action history". Read-only: no card, nothing sent,
   nothing changed, and it says so.
 
+### Adopted: sensitive-path refusal (`src/jarvis/policy.py`)
+
+Their `_SENSITIVE_DIR_PARTS` / `_SENSITIVE_NAME_RE` lists, rewritten in Rust as
+`pawline-core/src/policy.rs::sensitive_path` and enforced in `validate::real_confine`, so every
+operation is covered. Their regex became explicit prefix/suffix rules so the reason shown to the user
+is explainable. Tests: ten refused paths, five allowed ones, and a bridge test where deleting
+`.ssh/id_ed25519` is refused with the key untouched.
+
 ### Not adopted (yet), with the reason
 
 - `hotkeys.py` global hotkeys: theirs use Win32 RegisterHotKey / macOS Carbon. The Linux equivalent is

@@ -3488,6 +3488,21 @@ mod memory_tests {
     }
 
     #[test]
+    fn a_key_or_login_path_is_refused_with_words_and_nothing_pends() {
+        let root = org_root("sensitive");
+        std::fs::create_dir_all(root.join(".ssh")).unwrap();
+        std::fs::write(root.join(".ssh/id_ed25519"), b"PRIVATE").unwrap();
+        let mut st = new_state(root.clone());
+        for p in ["delete the folder .ssh", "delete the file .ssh/id_ed25519"] {
+            let r = handle_text(&mut st, p);
+            assert!(r.text.contains("won't touch"), "{p}: {} {}", r.kind, r.text);
+            assert!(r.text.contains("Nothing was changed"), "{p}: {}", r.text);
+            assert!(st.pending.is_none(), "{p}: no card for a refused path");
+        }
+        assert!(root.join(".ssh/id_ed25519").exists(), "the key must still be there");
+    }
+
+    #[test]
     fn removing_the_llama_server_is_app_level_and_removes_nothing_by_itself() {
         let root = org_root("rmllama");
         let mut st = new_state(root.clone());

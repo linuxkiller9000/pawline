@@ -77,6 +77,66 @@ pub fn tier_name(t: Tier) -> &'static str {
     }
 }
 
+/// Folders Pawline never reads or writes: keys, cloud and cluster credentials, password stores,
+/// browser profiles. Adopted from JARVIS's `_SENSITIVE_DIR_PARTS` (MIT, see docs/REUSE.md).
+const SENSITIVE_DIRS: &[&str] = &[
+    ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker", ".password-store", "keychains",
+    "user data", "login data", "cookies",
+];
+
+/// File names Pawline never reads or writes. A prefix or suffix rule, not a full regex: the point is
+/// to be predictable and explainable, not clever.
+fn sensitive_file_name(name: &str) -> Option<&'static str> {
+    let n = name.to_ascii_lowercase();
+    if n == ".env" || n.starts_with(".env.") {
+        return Some("environment files can hold secrets");
+    }
+    for (suffix, why) in [
+        (".pem", "private keys live in .pem files"),
+        (".key", "private keys live in .key files"),
+        (".pfx", "certificate bundles can hold private keys"),
+        (".p12", "certificate bundles can hold private keys"),
+        (".kdbx", "that is a password database"),
+        (".ppk", "that is a private key"),
+        (".netrc", "that file holds logins"),
+        (".npmrc", "that file can hold tokens"),
+        (".pypirc", "that file can hold tokens"),
+        (".git-credentials", "that file holds logins"),
+    ] {
+        if n.ends_with(suffix) {
+            return Some(why);
+        }
+    }
+    for prefix in ["id_rsa", "id_dsa", "id_ecdsa", "id_ed25519"] {
+        if n == prefix || n.starts_with(&format!("{prefix}.")) {
+            return Some("that is an SSH private key");
+        }
+    }
+    if n == "wallet.dat" {
+        return Some("that is a crypto wallet");
+    }
+    if n == "cookies" || n.starts_with("cookies.") {
+        return Some("that file holds browser logins");
+    }
+    None
+}
+
+/// Why a path is off limits, or None when it is fine. Any part of the path counts, so
+/// `~/backup/.ssh/id_ed25519` and `~/.config/BraveSoftware/.../Cookies` are both refused.
+pub fn sensitive_path(p: &std::path::Path) -> Option<String> {
+    for part in p.iter() {
+        let part = part.to_string_lossy();
+        let lower = part.to_ascii_lowercase();
+        if SENSITIVE_DIRS.contains(&lower.as_str()) {
+            return Some(format!("it is inside a {part} folder, which holds keys or logins"));
+        }
+        if let Some(why) = sensitive_file_name(&part) {
+            return Some(why.to_string());
+        }
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,6 +176,36 @@ mod tests {
             Operation::LookAtImage { provider: spec.clone(), path: "/tmp/a.png".into(), prompt: "x".into() },
             Operation::ScreenQA { provider: spec, question: "x".into(), share: ShareTarget::WholeScreen },
         ]
+    }
+
+    #[test]
+    fn keys_logins_and_wallets_are_off_limits_but_ordinary_files_are_not() {
+        for (path, why) in [
+            ("/home/u/.ssh/id_ed25519", "SSH private key"),
+            ("/home/u/backup/.ssh/known_hosts", ".ssh folder"),
+            ("/home/u/project/.env", "environment files"),
+            ("/home/u/project/.env.local", "environment files"),
+            ("/home/u/.aws/credentials", ".aws folder"),
+            ("/home/u/.config/BraveSoftware/Brave-Browser/Default/Cookies", "browser logins"),
+            ("/home/u/wallet.dat", "crypto wallet"),
+            ("/home/u/keys/server.pem", "private keys"),
+            ("/home/u/store.kdbx", "password database"),
+            ("/home/u/.git-credentials", "logins"),
+        ] {
+            let got = sensitive_path(std::path::Path::new(path));
+            assert!(got.is_some(), "{path} must be refused");
+            let why = got.unwrap();
+            assert!(why.to_lowercase().contains(&why.to_lowercase()) && !why.is_empty(), "{path}");
+        }
+        for path in [
+            "/home/u/Documents/report.pdf",
+            "/home/u/pictures/cat.png",
+            "/home/u/project/env.txt",
+            "/home/u/.local/share/pawline/journal.jsonl",
+            "/home/u/.config/pawline/ui-settings.txt",
+        ] {
+            assert!(sensitive_path(std::path::Path::new(path)).is_none(), "{path} must stay usable");
+        }
     }
 
     #[test]

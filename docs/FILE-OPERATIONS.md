@@ -49,10 +49,15 @@ off by default and contains only plain chat lines. Nothing else Pawline writes i
 
 ## Open, stated plainly
 
-- **Sensitive paths are not refused today.** Nothing stops a request naming `~/.ssh/id_ed25519`, a
-  `.env` file, a browser cookie database or a wallet file. JARVIS refuses these by policy
-  (`src/jarvis/policy.py`, the `_SENSITIVE_DIR_PARTS` / `_SENSITIVE_NAME_RE` lists); that list is the
-  next slice here, and it is the most valuable open item in this document.
+- **Sensitive paths are refused now** (2026-11-28): `policy::sensitive_path` refuses anything inside
+  `.ssh`, `.gnupg`, `.aws`, `.azure`, `.kube`, `.docker`, `.password-store`, `keychains`, `user data`,
+  `login data` or `cookies`, and any file named like a key, token store, password database, browser
+  cookie file or wallet. The check sits in `validate::real_confine`, so it covers every operation at
+  the one place all paths pass through, and the reply says why in plain words. Adopted from JARVIS's
+  `_SENSITIVE_DIR_PARTS` / `_SENSITIVE_NAME_RE` (MIT, docs/REUSE.md). Tests: `policy` unit test with
+  ten refused and five allowed paths, and a bridge test proving a delete of `.ssh/id_ed25519` is
+  refused with no card and the key untouched. Still open: this is a name list, not a content scanner,
+  and a secret stored under an ordinary name is not caught.
 - No per-folder permissions, no runtime traffic audit on real hardware, Windows unverified.
 - The confinement is checked at planning time; there is no second canonicalization at execution time,
   so a symlink swapped in between the card and the click is not re-checked. Not measured, not claimed.

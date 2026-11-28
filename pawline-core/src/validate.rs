@@ -248,6 +248,14 @@ impl Validator {
         for name in tail.iter().rev() {
             real.push(name);
         }
+        // Keys, logins and wallets are off limits to every operation (item 21, docs/FILE-OPERATIONS.md).
+        // Refused here, at the one place every path goes through, and said in plain words.
+        if let Some(why) = crate::policy::sensitive_path(&real) {
+            return Err(PawError::Validation(format!(
+                "I won't touch {}: {why}. Nothing was changed.",
+                real.display()
+            )));
+        }
         self.check_under_root(&real)?;
         Ok(real)
     }
