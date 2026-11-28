@@ -1247,6 +1247,23 @@ fn handle_text_inner(state: &mut UiState, input: &str) -> UiReply {
             // Terminal mode keeps no history file, so say so instead of pretending.
             return reply("delhist", "The app will list the saved conversation file and any archived copies and ask before deleting. (Terminal sessions keep no history file.)".into());
         }
+        // "did that work?" / action history: what the journal recorded, and what the disk says now.
+        // Read-only: it never changes, undoes or sends anything.
+        let ask_low = low.trim_end_matches(['?', '.', '!']).trim();
+        if matches!(
+            ask_low,
+            "did that work"
+                | "did it work"
+                | "did the last thing work"
+                | "what did you just do"
+                | "what did you do"
+                | "action history"
+                | "show action history"
+                | "show my action history"
+        ) {
+            let text = std::fs::read_to_string(state.root.join(pawline_core::journal::JOURNAL)).unwrap_or_default();
+            return reply("message", pawline_core::journal::render_recent(&state.root, &text, 5));
+        }
         if matches!(low, "list conversations" | "list my conversations" | "list saved conversations" | "list my saved conversations" | "what conversations are saved" | "what conversations do i have saved" | "show saved conversations" | "show my saved conversations") {
             // The window owns the history files and lists them with real counts.
             return reply("listconv", "The window lists the saved conversation and any archived copies. (Terminal sessions keep no history file.)".into());
@@ -3523,6 +3540,29 @@ mod memory_tests {
             }
         }
         assert!(root.join("kp").exists(), "old context may not delete anything");
+    }
+
+    #[test]
+    fn asking_whether_it_worked_reads_the_journal_and_changes_nothing() {
+        let root = org_root("didwork");
+        let mut st = new_state(root.clone());
+        let r = handle_text(&mut st, "did that work?");
+        assert_eq!(r.kind, "message", "{}", r.text);
+        assert!(r.text.contains("nothing to check"), "{}", r.text);
+        assert!(st.pending.is_none(), "a read-only question must never pend");
+        for p in ["what did you just do", "action history", "show my action history", "did it work"] {
+            let r = handle_text(&mut st, p);
+            assert_eq!(r.kind, "message", "{p}: {}", r.text);
+        }
+        // a real change is then listed with the disk read back
+        let made = handle_text(&mut st, "make a folder called reports");
+        assert_eq!(made.kind, "executed", "{}", made.text);
+        let r = handle_text(&mut st, "did that work?");
+        assert!(r.text.contains("Created folder ~/reports"), "{}", r.text);
+        assert!(r.text.contains("disk agrees"), "{}", r.text);
+        assert!(r.text.contains("nothing was changed by the check"), "{}", r.text);
+        let names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+        assert!(names.contains(&"reports".to_string()), "{names:?}");
     }
 
     #[test]

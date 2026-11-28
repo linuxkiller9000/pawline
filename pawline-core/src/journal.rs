@@ -138,6 +138,73 @@ pub fn last_open_of(text: &str, kind: &str) -> Option<Entry> {
         .map(|(e, _)| e)
 }
 
+/// The newest committed (or undone) user-visible changes, newest first, at most `n`.
+pub fn recent(text: &str, n: usize) -> Vec<(Entry, Status)> {
+    let mut v: Vec<(Entry, Status)> = fold(text)
+        .into_iter()
+        .filter(|(e, s)| matches!(s, Status::Committed | Status::Undone) && undoable(&e.kind))
+        .collect();
+    v.reverse();
+    v.truncate(n);
+    v
+}
+
+/// What the disk says about a journal entry right now, using the same checks as the outcome
+/// verifier. `None` when the entry has nothing local to read back (a wallpaper, for example).
+pub fn disk_check(root: &std::path::Path, e: &Entry) -> Option<crate::verify::Verdict> {
+    use crate::plan::Operation;
+    let at = |p: &str| root.join(p);
+    let op = match e.kind.as_str() {
+        "create_dir" => Operation::CreateDir { path: at(&e.a) },
+        "create_file" => Operation::CreateFile { path: at(&e.a) },
+        "delete" => Operation::Delete { path: at(&e.a) },
+        "rename" | "move" => Operation::Move { from: at(&e.a), to: at(e.b.as_deref()?) },
+        "copy" => Operation::Copy { from: at(&e.a), to: at(&e.a) },
+        _ => return None,
+    };
+    Some(crate::verify::verify(&op))
+}
+
+/// Plain words for one journal entry, without its status.
+fn what_it_was(e: &Entry) -> String {
+    match e.kind.as_str() {
+        "create_dir" => format!("Created folder ~/{}", e.a),
+        "create_file" => format!("Created file ~/{}", e.a),
+        "delete" => format!("Deleted ~/{} (a copy is kept in the Pawline trash)", e.a),
+        "rename" => format!("Renamed ~/{} to ~/{}", e.a, e.b.clone().unwrap_or_default()),
+        "move" => format!("Moved ~/{} to ~/{}", e.a, e.b.clone().unwrap_or_default()),
+        "copy" => format!("Copied to ~/{}", e.a),
+        "wallpaper" => "Changed the wallpaper".to_string(),
+        k => format!("Changed something ({k})"),
+    }
+}
+
+/// The answer to "did that work?" / "what did you just do?": what the journal recorded, newest
+/// first, and what the disk says about each one now. Read-only: it never changes or undoes anything.
+pub fn render_recent(root: &std::path::Path, text: &str, n: usize) -> String {
+    let items = recent(text, n);
+    if items.is_empty() {
+        return "I have not changed any files, so there is nothing to check. Nothing was sent or changed.".to_string();
+    }
+    let mut out = format!("The last {} file change{} I made, newest first:\n", items.len(), if items.len() == 1 { "" } else { "s" });
+    for (i, (e, st)) in items.iter().enumerate() {
+        let status = match st {
+            Status::Undone => ", and it is already undone.".to_string(),
+            _ => match disk_check(root, e) {
+                Some(crate::verify::Verdict::Confirmed(ev)) => format!(", and the disk agrees now: {ev}."),
+                Some(crate::verify::Verdict::NotConfirmed { evidence, .. }) => format!(", but the disk does not agree: {evidence}."),
+                _ => ", recorded in the undo journal.".to_string(),
+            },
+        };
+        out.push_str(&format!("{}. {}{}\n", i + 1, what_it_was(e), status));
+    }
+    out.push_str("This only reads: nothing was changed by the check.");
+    if items.iter().any(|(_, s)| *s == Status::Committed) {
+        out.push_str(" Say \"undo all\" to put the newest one back.");
+    }
+    out
+}
+
 pub fn pending(text: &str) -> Vec<Entry> {
     fold(text)
         .into_iter()
@@ -179,5 +246,85 @@ mod tests {
     #[test]
     fn garbage_lines_are_skipped() {
         assert_eq!(last_open("not json\n{\"x\":1}\n"), None);
+    }
+}
+
+#[cfg(test)]
+mod recent_tests {
+    use super::*;
+    use std::path::PathBuf;
+
+    fn tmp(tag: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("pawline-recent-{tag}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn e(id: u64, kind: &str, a: &str, b: Option<&str>) -> Entry {
+        Entry { id, kind: kind.into(), a: a.into(), b: b.map(String::from), meta: None }
+    }
+
+    #[test]
+    fn an_empty_journal_says_there_is_nothing_to_check() {
+        let d = tmp("empty");
+        let r = render_recent(&d, "", 5);
+        assert!(r.contains("nothing to check"), "{r}");
+        assert!(r.contains("Nothing was sent or changed"), "{r}");
+    }
+
+    #[test]
+    fn the_newest_change_comes_first_and_the_disk_is_read_back() {
+        let d = tmp("order");
+        std::fs::create_dir_all(d.join("reports")).unwrap();
+        let mut lines = vec![
+            e(1, "create_dir", "reports", None).intent_line(),
+            commit_line(1, None),
+            // committed, then the file went away behind Pawline's back
+            e(2, "create_file", "gone.txt", None).intent_line(),
+            commit_line(2, None),
+            e(3, "delete", "old.txt", Some("trash/old.txt")).intent_line(),
+            commit_line(3, None),
+            undone_line(3),
+        ];
+        lines.push(abort_line(99)); // an abort with no intent is ignored
+        let text = lines.join("\n");
+        let r = render_recent(&d, &text, 5);
+        let rows: Vec<&str> = r.lines().skip(1).collect();
+        assert!(rows[0].contains("Deleted ~/old.txt") && rows[0].contains("already undone"), "{}", rows[0]);
+        assert!(rows[1].contains("Created file ~/gone.txt") && rows[1].contains("disk does not agree"), "{}", rows[1]);
+        assert!(rows[2].contains("Created folder ~/reports") && rows[2].contains("disk agrees"), "{}", rows[2]);
+        assert!(r.contains("This only reads"), "{r}");
+        assert!(r.contains("undo all"), "{r}");
+    }
+
+    #[test]
+    fn the_limit_keeps_the_newest_and_aborted_steps_never_show() {
+        let d = tmp("limit");
+        let mut lines = vec![];
+        for i in 1..=6u64 {
+            lines.push(e(i, "create_dir", &format!("f{i}"), None).intent_line());
+            if i == 4 {
+                lines.push(abort_line(i)); // aborted: never listed
+            } else {
+                lines.push(commit_line(i, None));
+            }
+        }
+        let text = lines.join("\n");
+        let r = render_recent(&d, &text, 2);
+        assert!(r.contains("The last 2 file changes"), "{r}");
+        assert!(r.contains("~/f6") && r.contains("~/f5"), "{r}");
+        assert!(!r.contains("~/f4"), "{r}");
+        assert!(!r.contains("~/f1"), "{r}");
+    }
+
+    #[test]
+    fn a_wallpaper_change_has_nothing_to_read_back_and_says_so() {
+        let d = tmp("wallpaper");
+        let text = [e(1, "wallpaper", "img.png", Some("prev.png")).intent_line(), commit_line(1, None)].join("\n");
+        let r = render_recent(&d, &text, 3);
+        assert!(r.contains("Changed the wallpaper"), "{r}");
+        assert!(r.contains("recorded in the undo journal"), "{r}");
+        assert!(!r.contains("disk agrees"), "{r}");
     }
 }

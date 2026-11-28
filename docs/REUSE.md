@@ -54,9 +54,21 @@ Ported to `pawline-core/src/policy.rs` (design, rewritten in Rust):
   with an autonomy mode. Pawline has no autonomy modes and no session grants: every consequential or
   destructive step already asks, so the extra machinery would have nothing to switch off.
 
+### Adopted: queryable action history (`src/jarvis/tools/action_history_tools.py`)
+
+Their idea, Pawline's implementation: a question like "did that work?" is answered from what Pawline
+recorded, not from memory. No code ported; the journal and the verifier Pawline already had are the
+source, which is why this is recorded as an adopted *idea* rather than a port.
+- `journal::recent` lists the newest committed or undone changes, newest first; aborted steps never
+  appear, and the limit keeps the newest.
+- `journal::render_recent` answers in plain words, and for each entry it reads the disk back with the
+  verifier: "and the disk agrees now: ...", "but the disk does not agree: ...", or "recorded in the
+  undo journal" when there is nothing local to read (a wallpaper).
+- Phrases: "did that work?", "did it work", "did the last thing work", "what did you just do",
+  "what did you do", "action history", "show my action history". Read-only: no card, nothing sent,
+  nothing changed, and it says so.
+
 ### Not adopted (yet), with the reason
 
 - `hotkeys.py` global hotkeys: theirs use Win32 RegisterHotKey / macOS Carbon. The Linux equivalent is
   an X11 key grab on the root window, which is a real change to Pawline's event loop, not a port.
-- `tools/action_history_tools.py` queryable action history: Pawline has the undo journal and saved
-  actions; a "did that work?" question should read those, which is a Pawline design, not a port.
