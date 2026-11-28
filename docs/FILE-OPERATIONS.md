@@ -59,8 +59,15 @@ off by default and contains only plain chat lines. Nothing else Pawline writes i
   refused with no card and the key untouched. Still open: this is a name list, not a content scanner,
   and a secret stored under an ordinary name is not caught.
 - No per-folder permissions, no runtime traffic audit on real hardware, Windows unverified.
-- The confinement is checked at planning time; there is no second canonicalization at execution time,
-  so a symlink swapped in between the card and the click is not re-checked. Not measured, not claimed.
+- **The confinement is now re-checked at execution time** (2026-11-28): every operation resolves each
+  part of its path that exists at that moment (`DirectFsBackend::rel`, `pawline-core/src/exec.rs`) and
+  refuses the whole operation if any part has become a symlink leading outside the root, or if the path
+  now matches `policy::sensitive_path`. The reply says the path "now points outside ... (it changed
+  after the card was shown); nothing was changed". Test: `symlink_swapped_after_card_is_refused` in
+  `pawline-core/tests/hardening.rs` builds a card, swaps a folder for a symlink outside, then swaps a
+  file for one, and proves both are refused with no completed work and the outside files untouched.
+  Still open: a path that is swapped *after* this check but before the final system call is a much
+  smaller window, not zero, and nothing here defends against a hostile process running as the same user.
 
 ## Logging review (item 21, 2026-11-28)
 

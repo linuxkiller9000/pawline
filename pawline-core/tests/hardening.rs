@@ -245,3 +245,64 @@ mod case_sensitivity {
         }
     }
 }
+
+/// The card was shown against one disk and the click lands on another: if a
+/// folder or file is swapped for a symlink pointing outside between the card
+/// and the click, execution must refuse and leave the outside alone
+/// (item 21, the TOCTOU note in docs/FILE-OPERATIONS.md).
+#[test]
+fn symlink_swapped_after_card_is_refused() {
+    let root = sandbox("toctou");
+    let outside = std::env::temp_dir().join(format!("pawline-outside-toctou-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&outside);
+    std::fs::create_dir_all(&outside).unwrap();
+    std::fs::write(outside.join("keep.txt"), b"outside file\n").unwrap();
+
+    // A folder that exists when the card is built, and is valid at plan time.
+    std::fs::create_dir_all(root.join("docs")).unwrap();
+    std::fs::write(root.join("docs").join("note.txt"), b"mine\n").unwrap();
+    std::fs::write(root.join("target.txt"), b"mine too\n").unwrap();
+
+    let mut engine = Engine::new(root.clone());
+    let backend = DirectFsBackend::new(&root).unwrap();
+
+    // Folder swapped for a symlink after the card: delete of a file inside it.
+    let plan = match engine.handle("delete docs/note.txt", &backend, false).unwrap() {
+        Response::Confirm(p) => p,
+        _ => panic!("expected a card for the delete"),
+    };
+    std::fs::remove_dir_all(root.join("docs")).unwrap();
+    std::os::unix::fs::symlink(&outside, root.join("docs")).unwrap();
+    let err = match engine.execute_plan(plan, &backend) {
+        Err(e) => e.to_string(),
+        Ok(Response::Failed { error, completed, .. }) => {
+            assert!(completed.is_empty(), "a refused op reported completed work");
+            error
+        }
+        Ok(_) => panic!("a swapped folder was executed instead of refused"),
+    };
+    assert!(err.contains("outside"), "got: {err}");
+    assert!(!outside.join("note.txt").exists());
+    assert!(outside.join("keep.txt").exists());
+
+    // File swapped for a symlink after the card: the file itself points outside.
+    let plan = match engine.handle("delete target.txt", &backend, false).unwrap() {
+        Response::Confirm(p) => p,
+        _ => panic!("expected a card for the delete"),
+    };
+    std::fs::remove_file(root.join("target.txt")).unwrap();
+    std::os::unix::fs::symlink(outside.join("keep.txt"), root.join("target.txt")).unwrap();
+    let err = match engine.execute_plan(plan, &backend) {
+        Err(e) => e.to_string(),
+        Ok(Response::Failed { error, completed, .. }) => {
+            assert!(completed.is_empty(), "a refused op reported completed work");
+            error
+        }
+        Ok(_) => panic!("a swapped file was executed instead of refused"),
+    };
+    assert!(err.contains("outside"), "got: {err}");
+    assert!(outside.join("keep.txt").exists());
+
+    let _ = std::fs::remove_dir_all(&root);
+    let _ = std::fs::remove_dir_all(&outside);
+}

@@ -428,15 +428,40 @@ impl DirectFsBackend {
     }
 
     fn rel(&self, p: &Path) -> Result<PathBuf, PawError> {
-        p.strip_prefix(&self.root_path)
-            .map(|r| r.to_path_buf())
-            .map_err(|_| {
-                PawError::UnsafePath(format!(
-                    "{} is outside the root {}",
-                    p.display(),
-                    self.root_path.display()
-                ))
-            })
+        let rel = p.strip_prefix(&self.root_path).map_err(|_| {
+            PawError::UnsafePath(format!(
+                "{} is outside the root {}",
+                p.display(),
+                self.root_path.display()
+            ))
+        })?;
+        // Execution-time re-check (item 21, docs/FILE-OPERATIONS.md): the plan was checked against the
+        // disk as it was when the card was shown. Every part of the path that exists NOW is resolved
+        // again, and a part that has become a symlink pointing outside the root refuses the whole
+        // operation. Parts that do not exist yet are skipped; their existing parents were checked.
+        let mut probe = self.root_path.clone();
+        for part in rel.iter() {
+            probe.push(part);
+            match std::fs::symlink_metadata(&probe) {
+                Ok(_) => {
+                    let canon = std::fs::canonicalize(&probe).map_err(|e| {
+                        PawError::UnsafePath(format!("{} could not be resolved: {e}", probe.display()))
+                    })?;
+                    if !canon.starts_with(&self.root_path) {
+                        return Err(PawError::UnsafePath(format!(
+                            "{} now points outside {} (it changed after the card was shown); nothing was changed",
+                            probe.display(),
+                            self.root_path.display()
+                        )));
+                    }
+                }
+                Err(_) => break,
+            }
+        }
+        if let Some(why) = crate::policy::sensitive_path(p) {
+            return Err(PawError::UnsafePath(format!("{}: {why}. Nothing was changed.", p.display())));
+        }
+        Ok(rel.to_path_buf())
     }
 }
 
