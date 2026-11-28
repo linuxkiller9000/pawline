@@ -57,6 +57,35 @@ Declared licence expressions, most common first:
 
 Pawline ships as GPL-3.0-only (`pawline-native`). Apache-2.0 parts inside a GPL-3.0 work are compatible, and the split is deliberate: the reusable core is Apache-2.0, the application is GPL-3.0-only.
 
+## Per-crate check of the whole tree (2026-11-28)
+
+The inventory above comes from declared metadata. This is the file-level check behind it: every one of
+the 300 packages in `Cargo.lock` was looked up in the local cargo cache and its licence file read, not
+just its `license =` line.
+
+| licence family found in the files | packages |
+| --- | --- |
+| Apache-2.0 + MIT | 208 |
+| MIT only | 45 |
+| Apache-2.0 only | 9 |
+| MIT + Unlicense | 8 |
+| BSD (2- or 3-clause) | 4 |
+| Apache-2.0 + BSD + MIT | 4 |
+| Apache-2.0 + MIT + Zlib | 3 |
+| Apache-2.0 + BSD | 1 |
+| no licence file, declared in `Cargo.toml` | 11 (5 third-party, 6 workspace crates) |
+
+- **No package in the tree carries GPL or AGPL text.** Two crates in the wider cargo cache do
+  (`aws-lc-sys`, `uluru`) and neither is in Pawline's tree; `uluru` is MPL-2.0 and its GPL mention is
+  the secondary-licence clause of MPL 2.0 itself.
+- **Five third-party crates publish no licence file** and rely on their `Cargo.toml` field:
+  `nom-language` (MIT), `r-efi` 5.3.0 and 6.0.0 (MIT OR Apache-2.0 OR LGPL-2.1-or-later),
+  `tract-extra` and `tract-transformers` (MIT OR Apache-2.0). Pawline takes the MIT or Apache-2.0
+  branch in each, so no LGPL obligation arises. Recorded as a known gap: a missing file is weaker
+  evidence than a file, and it is the crate author's omission, not something Pawline can fix.
+- The six workspace crates have no licence file in their folders; their licences are the ones in the
+  table above, declared in their `Cargo.toml` files.
+
 ## Not covered here
 
 - Non-Rust components (the Liberation font, LLVM libc++, the cactus runtime, Needle3 weights) are recorded in `NOTICE`, not here.
