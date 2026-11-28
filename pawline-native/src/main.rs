@@ -386,6 +386,8 @@ enum AppAction {
     DeleteConversation { path: std::path::PathBuf, label: String, current: bool, lines: usize },
     /// Load a named conversation's file as the live one (item 19).
     SwitchConversation { target: std::path::PathBuf, name: String },
+    /// The llama-server folder Pawline installed, and its size at the time the card was shown (item 20).
+    RemoveLlama { dir: std::path::PathBuf, size: u64 },
 }
 
 enum Req {
@@ -1827,6 +1829,34 @@ impl App {
         self.draw();
     }
 
+    /// "remove llama server" (item 20, model management). The card names exactly the folder Pawline
+    /// installed and its size; only Approve deletes anything, and nothing else on the computer is
+    /// touched. Pawline's own model files, settings and conversations stay where they are.
+    fn ask_remove_llama(&mut self) {
+        let Some(home) = std::env::var_os("HOME").map(std::path::PathBuf::from) else {
+            self.push(false, "error", "I could not find your home folder, so I cannot say where the llama-server is. Nothing was removed.".into(), None);
+            self.draw();
+            return;
+        };
+        let dir = pawline_core::llamainstall::dest_dir(&home, pawline_core::llamainstall::TAG);
+        if !dir.exists() {
+            self.push(false, "message", format!("Pawline has not installed a llama-server here: there is nothing at {}. Nothing was removed.", dir.display()), None);
+            self.draw();
+            return;
+        }
+        let size = App::dir_size(&dir);
+        let text = format!(
+            "Remove the llama-server Pawline installed?\nThis deletes exactly one folder:\n- {} ({})\nYour own model files, settings and conversations are not touched. This cannot be undone, but the install card can download it again.",
+            dir.display(),
+            pawline_core::models::size_text(size)
+        );
+        self.confirm = Some(text);
+        self.app_pending = Some(AppAction::RemoveLlama { dir, size });
+        self.focus = Btn::No;
+        self.plan_scroll = 0.0;
+        self.draw();
+    }
+
     /// "export history": write the saved conversation and archived copies to ONE readable text file
     /// in Documents (or home), after a card showing the exact path. Never overwrites (item 19).
     fn ask_export_history(&mut self) {
@@ -1943,6 +1973,22 @@ impl App {
 /// from the same list and history::save keeps at most MAX_MSGS). The welcome line always stays,
 /// and each drop says what happened in the view itself.
 const MAX_VIEW: usize = 200;
+
+/// Total size of the regular files under a folder, for naming what a card will delete. Read-only;
+/// unreadable entries count as zero rather than failing the whole answer.
+fn dir_size(dir: &std::path::Path) -> u64 {
+    let mut total = 0u64;
+    let Ok(rd) = std::fs::read_dir(dir) else { return 0 };
+    for e in rd.flatten() {
+        let p = e.path();
+        match std::fs::symlink_metadata(&p) {
+            Ok(m) if m.is_dir() => total += Self::dir_size(&p),
+            Ok(m) if m.is_file() => total += m.len(),
+            _ => {}
+        }
+    }
+    total
+}
 
 fn cap_view(msgs: &mut Vec<Msg>, hist_from: &mut usize) {
     if msgs.len() <= App::MAX_VIEW {
@@ -2563,6 +2609,7 @@ fn hist_lines(msgs: &[Msg], from: usize) -> Vec<history::Line> {
                 let msg = match &act {
                     AppAction::ExportHistory { .. } => "Cancelled. Nothing was written.",
                     AppAction::DeleteHistory(_) | AppAction::DeleteConversation { .. } => "Cancelled. Nothing was deleted.",
+                    AppAction::RemoveLlama { .. } => "Cancelled. Nothing was removed.",
                     AppAction::SwitchConversation { .. } => "Cancelled. Nothing was changed.",
                 };
                 self.push(false, "message", msg.into(), None);
@@ -2578,6 +2625,23 @@ fn hist_lines(msgs: &[Msg], from: usize) -> Vec<history::Line> {
                         }
                         Ok(false) => self.push(false, "error", format!("Nothing was written: {} already exists (it appeared after the card was shown). Ask again for a fresh name.", target.display()), None),
                         Err(e) => self.push(false, "error", format!("The export could not be written ({e}). Nothing was changed."), None),
+                    }
+                    self.draw();
+                }
+                AppAction::RemoveLlama { dir, size } => {
+                    match std::fs::remove_dir_all(&dir) {
+                        Ok(()) if !dir.exists() => self.push(
+                            false,
+                            "message",
+                            format!(
+                                "Removed {} ({}). The llama-server is gone; your model files, settings and conversations were not touched. The install card can download it again.",
+                                dir.display(),
+                                pawline_core::models::size_text(size)
+                            ),
+                            None,
+                        ),
+                        Ok(()) => self.push(false, "error", format!("I asked to remove {} but it is still there. Nothing else was changed.", dir.display()), None),
+                        Err(e) => self.push(false, "error", format!("Could not remove {} ({e}). Nothing else was changed.", dir.display()), None),
                     }
                     self.draw();
                 }
@@ -2696,6 +2760,10 @@ fn hist_lines(msgs: &[Msg], from: usize) -> Vec<history::Line> {
         };
         if r.kind == "clearchat" {
             self.clear_conversation_view();
+        }
+        if r.kind == "rmllama" {
+            self.ask_remove_llama();
+            return;
         }
         if r.kind == "delhist" {
             self.ask_delete_history();

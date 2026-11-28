@@ -1242,6 +1242,19 @@ fn handle_text_inner(state: &mut UiState, input: &str) -> UiReply {
                 "This chat is forgotten: its lines are cleared from memory and none of them can trigger anything now. Nothing was sent or deleted.".into(),
             );
         }
+        // "remove llama server" (item 20, model management): app-level, because the window owns the
+        // install folder. It names the folder and its size on a card; nothing is removed by typing.
+        if matches!(
+            low,
+            "remove llama server"
+                | "remove the llama server"
+                | "uninstall llama server"
+                | "uninstall the llama server"
+                | "delete llama server"
+                | "delete the llama server"
+        ) {
+            return reply("rmllama", "The app will name the llama-server folder it installed, its size, and ask before removing it. (Terminal sessions have nothing to remove.)".into());
+        }
         if matches!(low, "delete saved history" | "delete my saved history" | "delete saved conversations" | "delete my saved conversations" | "delete my saved conversation") {
             // The window owns the history file: it shows the confirm card with the real counts.
             // Terminal mode keeps no history file, so say so instead of pretending.
@@ -3459,6 +3472,19 @@ mod memory_tests {
         let mut names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
         names.sort();
         assert_eq!(names, vec!["Downloads"], "nothing may be created: {names:?}");
+    }
+
+    #[test]
+    fn removing_the_llama_server_is_app_level_and_removes_nothing_by_itself() {
+        let root = org_root("rmllama");
+        let mut st = new_state(root.clone());
+        for p in ["remove llama server", "Remove the llama server.", "uninstall llama server", "delete the llama server"] {
+            let r = handle_text(&mut st, p);
+            assert_eq!(r.kind, "rmllama", "{p}: {}", r.text);
+            assert!(st.pending.is_none(), "{p}: never an engine plan");
+        }
+        let names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+        assert_eq!(names, vec!["Downloads"], "nothing removed or created: {names:?}");
     }
 
     #[test]
