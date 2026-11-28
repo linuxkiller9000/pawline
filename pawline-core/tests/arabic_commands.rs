@@ -237,3 +237,13 @@ fn prefix_location_is_understood_for_create_only() {
     assert!(!matches!(translate("في مكان غريب اعمل مجلد اسمه x"), Outcome::Command(_)));
     assert!(!matches!(translate("في المستندات احذف الملف a.txt"), Outcome::Command(_)));
 }
+
+#[test]
+fn arabic_summary_keeps_names_and_is_none_for_unknown_shapes() {
+    use pawline_core::arabic::summarize_ar;
+    assert_eq!(summarize_ar("in Documents make a folder called مشاريع").unwrap(), "إنشاء مجلد باسم: مشاريع (في Documents)");
+    assert_eq!(summarize_ar("delete the file a.txt").unwrap(), "حذف الملف: a.txt");
+    assert_eq!(summarize_ar("move a.txt to Desktop").unwrap(), "نقل: a.txt إلى Desktop");
+    assert!(summarize_ar("weather in Cairo").is_none());
+    assert!(summarize_ar("in Desktop delete the file a").is_none());
+}

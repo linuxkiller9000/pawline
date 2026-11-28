@@ -1186,7 +1186,8 @@ fn handle_text_inner(state: &mut UiState, input: &str) -> UiReply {
             let mut r = handle_text_inner(state, &e);
             // Fixed Arabic status line for the two outcomes we can recognise. The rest of the reply (paths, card) stays English.
             let status = if r.text.contains("This needs your confirmation") { "\nهذا يحتاج تأكيدك قبل أي تغيير." } else if r.text.contains("Done:") { "\nتم." } else { "" };
-            r.text = format!("فهمت طلبك هكذا / Understood from your Arabic request as: {e}{status}\n{}", r.text);
+            let summary = pawline_core::arabic::summarize_ar(&e).map(|a| format!("\n{a}")).unwrap_or_default();
+            r.text = format!("فهمت طلبك هكذا / Understood from your Arabic request as: {e}{summary}{status}\n{}", r.text);
             return r;
         }
         pawline_core::arabic::Outcome::Suggest { english, said, meant } => {

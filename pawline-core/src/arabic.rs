@@ -495,3 +495,45 @@ pub fn translate(input: &str) -> Outcome {
     }
     Outcome::Reply("لم أفهم هذا الطلب، ولم أنفّذ شيئاً. اكتب \"مساعدة\" لأعرض لك الأوامر التي أفهمها بالعربي. (I did not understand this, nothing was run. Say \"مساعدة\" for the Arabic commands I know.)".into())
 }
+
+/// Fixed Arabic one-line summary of an English command this module produced (item 11h). Names are copied byte for byte and
+/// never translated. `None` for any shape not listed, so the card then shows only the English text it always showed.
+pub fn summarize_ar(english: &str) -> Option<String> {
+    let (place, rest) = match english.strip_prefix("in ") {
+        Some(r) => {
+            let (p, rest) = r.split_once(' ')?;
+            (Some(p), rest)
+        }
+        None => (None, english),
+    };
+    let at = |s: String| match place {
+        Some(p) => format!("{s} (في {p})"),
+        None => s,
+    };
+    if let Some(n) = rest.strip_prefix("make a folder called ") {
+        return Some(at(format!("إنشاء مجلد باسم: {n}")));
+    }
+    if let Some(n) = rest.strip_prefix("make a file called ") {
+        return Some(at(format!("إنشاء ملف باسم: {n}")));
+    }
+    if place.is_some() {
+        return None;
+    }
+    if let Some(n) = rest.strip_prefix("delete the folder ") {
+        return Some(format!("حذف المجلد: {n}"));
+    }
+    if let Some(n) = rest.strip_prefix("delete the file ") {
+        return Some(format!("حذف الملف: {n}"));
+    }
+    for (verb, ar) in [("rename ", "تغيير اسم"), ("move ", "نقل"), ("copy ", "نسخ")] {
+        if let Some(r) = rest.strip_prefix(verb) {
+            let (a, b) = r.split_once(" to ")?;
+            let sep = if verb == "rename " { "إلى" } else { "إلى" };
+            return Some(format!("{ar}: {a} {sep} {b}"));
+        }
+    }
+    if rest == "undo" {
+        return Some("التراجع عن آخر عملية".into());
+    }
+    None
+}
