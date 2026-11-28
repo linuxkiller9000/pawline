@@ -1867,6 +1867,7 @@ Nothing is sent from your machine, and after setup Laya works fully offline. You
                     .collect();
                 format!("Done:\n{}", lines.join("\n"))
             };
+            let body = with_verification(body, &ops);
             // Pawline's own plain answers are drawn as Markdown; everything that lists files or paths stays raw
             reply(if answer_only { "md" } else { "executed" }, body)
         }
@@ -2079,6 +2080,7 @@ fn confirm_exec(state: &mut UiState) -> UiReply {
                     .collect();
                 format!("Done:\n{}", lines.join("\n"))
             };
+            let body = with_verification(body, &ops);
             reply("executed", body)
         }
         Ok(Response::Failed { completed, failed, error, remaining }) => {
@@ -2629,6 +2631,30 @@ fn timed(mut r: UiReply, d: std::time::Duration) -> UiReply {
 
 /// Request submitted -> result ready. Planning time before a confirmation is carried over and
 /// added to the execution time after it; the wait for the user is never counted.
+/// Outcome verification for a finished plan (design ported from JARVIS, MIT - docs/REUSE.md).
+/// Reads the disk back and returns one plain line per step it disagrees with. Empty when every
+/// checkable step matched, or when nothing in the plan was checkable.
+fn verify_mismatches(ops: &[pawline_core::exec::OpOutcome]) -> Vec<String> {
+    ops.iter()
+        .filter_map(|o| match pawline_core::verify::verify(&o.op) {
+            pawline_core::verify::Verdict::NotConfirmed { claimed, evidence } => Some(format!("{claimed}: {evidence}")),
+            _ => None,
+        })
+        .collect()
+}
+
+/// The reply body, with a plain note when the disk disagrees with what the plan reported.
+fn with_verification(body: String, ops: &[pawline_core::exec::OpOutcome]) -> String {
+    let mismatches = verify_mismatches(ops);
+    if mismatches.is_empty() {
+        return body;
+    }
+    format!(
+        "{body}\n\nI checked the result on disk and it does not match what I just said:\n{}\nNothing else was changed. Say \"undo all\" if a step should be put back.",
+        mismatches.join("\n")
+    )
+}
+
 pub fn handle_text(state: &mut UiState, input: &str) -> UiReply {
     state.carried = std::time::Duration::ZERO;
     let t = std::time::Instant::now();
@@ -3497,6 +3523,32 @@ mod memory_tests {
             }
         }
         assert!(root.join("kp").exists(), "old context may not delete anything");
+    }
+
+    #[test]
+    fn a_step_the_disk_disagrees_with_is_said_plainly() {
+        // Outcome verification (docs/REUSE.md): the reply must not keep claiming a step the disk
+        // cannot show. A matching step adds nothing at all.
+        let d = org_root("verify-mismatch");
+        let folder = d.join("reports");
+        let ops = vec![pawline_core::exec::OpOutcome {
+            op: pawline_core::plan::Operation::CreateDir { path: folder.clone() },
+            detail: "Created folder".into(),
+        }];
+        let body = with_verification("Done:\nCreate folder reports".into(), &ops);
+        assert!(body.starts_with("Done:\nCreate folder reports"), "{}", body);
+        assert!(body.contains("I checked the result on disk and it does not match what I just said"), "{}", body);
+        assert!(body.contains("there is nothing at"), "{}", body);
+        assert!(body.contains("undo all"), "{}", body);
+        // the same plan, now really on disk: byte for byte the same reply as before
+        std::fs::create_dir_all(&folder).unwrap();
+        assert_eq!(with_verification("Done:\nCreate folder reports".into(), &ops), "Done:\nCreate folder reports");
+        // an online answer has nothing to check and is never called unverified
+        let answer = vec![pawline_core::exec::OpOutcome {
+            op: pawline_core::plan::Operation::Answer { text: "42".into() },
+            detail: "42".into(),
+        }];
+        assert_eq!(with_verification("42".into(), &answer), "42");
     }
 
     #[test]

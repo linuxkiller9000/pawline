@@ -34,3 +34,11 @@ Windows Electron app (JavaScript, CSS); Pawline is Rust drawn with tiny-skia, us
 palette, and contains no source files, images or fonts from that project (checked by file hash
 and colour values at 3128b19). If code or assets from it are ever adapted, its licence text and
 copyright notices (including those in its THIRD-PARTY.md) must be added here first.
+
+Outcome verification design (not verbatim code)
+  Source: JARVIS desktop, src/jarvis/outcome_verify.py
+  (https://github.com/ankitjha67/JARVIS; MIT as declared in that repository's README. There is no
+  LICENSE file in the repository as of 2026-11-28.)
+  Ported to Rust as pawline-core/src/verify.rs: the same idea (check the outcome after an action and
+  report evidence instead of trusting the action's own report), rewritten for Pawline's own file
+  operations. No Python source is copied verbatim. Details: docs/REUSE.md.

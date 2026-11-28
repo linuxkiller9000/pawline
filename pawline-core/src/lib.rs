@@ -43,6 +43,7 @@ pub mod searchmem;
 pub mod textfallback;
 pub mod typo;
 pub mod validate;
+pub mod verify;
 pub mod wallpaper;
 
 use assist::Assist;
