@@ -1,5 +1,5 @@
 //! Tiny local control socket so a panel widget (Waybar, Polybar, xfce4 genmon, a KDE plasmoid) can show
-//! Pawline's state and open or close it. It accepts four fixed words only: toggle, show, hide, status.
+//! Pawline's state and open or close it. It accepts five fixed words only: toggle, show, hide, stop, status.
 //! No text from the socket is ever treated as a request, a command or a path. The socket lives in
 //! $XDG_RUNTIME_DIR (mode 0600, owner only).
 use std::io::{Read, Write};
@@ -15,6 +15,9 @@ pub enum Ctl {
     Toggle,
     Show,
     Hide,
+    /// Abandon the running request and stop speaking. An open confirm card is left alone: nothing
+    /// runs without a click, so there is nothing to cancel there.
+    Stop,
 }
 
 #[cfg(windows)]
@@ -122,6 +125,7 @@ pub fn serve_at(p: &std::path::Path, tx: calloop::channel::Sender<Ctl>, state: S
                 "toggle" => send(&tx, Ctl::Toggle),
                 "show" => send(&tx, Ctl::Show),
                 "hide" => send(&tx, Ctl::Hide),
+                "stop" => send(&tx, Ctl::Stop),
                 _ => "unknown".into(),
             };
             let _ = s.write_all(reply.as_bytes());

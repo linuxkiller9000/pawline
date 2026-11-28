@@ -1393,6 +1393,15 @@ impl App {
                 self.expanded = false;
                 self.draw();
             }
+            ctl::Ctl::Stop => {
+                // Kill switch from a desktop bind ("pawline --ctl stop"): the running request is
+                // abandoned and speech stops. An open card is deliberately left alone - it still
+                // needs a click, so there is nothing there to cancel.
+                self.cancel_working();
+                self.stop_speaking();
+                self.toast = Some("Stopped");
+                self.draw();
+            }
             ctl::Ctl::Toggle => {
                 if self.hidden || !self.expanded {
                     self.set_expanded(true);
