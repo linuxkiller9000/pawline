@@ -35,7 +35,7 @@ Legend: DONE = done for the scope written, not hardware-verified. PARTIAL = some
 | 21 | Security audit | section 26 | PARTIAL: dependency licence inventory done (docs/DEPENDENCY-LICENCES.md: 300 packages, no GPL/AGPL/SSPL-only or unlicensed crate), structural privacy audit done (14d), network senders gate-checked. Open: per-crate licence file spot check, the file-operation boundary review as one document, and the logging review |
 | 22 | Windows compatibility | old 8 | PARTIAL: builds, never run (runtime gate) |
 | 23 | Linux desktop verification | old 7 | PARTIAL: XFCE and KDE X11 headless; niri and KDE Wayland open (runtime gate) |
-| 24 | Update and maintenance | section 24 | OPEN |
+| 24 | Update and maintenance | section 24 | PARTIAL: "version" / "what version is this" answers with the build version and says plainly that Pawline never updates itself or checks in the background; the changelog exists (docs/CHANGELOG.md) and the design notes are in docs/UPDATE-DESIGN.md. Open: a real safe-update mechanism and rollback, which need a release channel and signing the user has not approved |
 | 25 | Documentation | section 27 | OPEN (drafted alongside) |
 | 26 | Real-world testing | section 28 | OPEN (runtime gate: actual N5010) |
 | 27 | Final integration | old 10 | OPEN |

@@ -56,3 +56,19 @@ Dependency warnings visible (unmaintained, no fix available): rustybuzz 0.20.1 R
   Pawline finds sherpa-onnx-offline on PATH (or ~/.local/share/pawline/sherpa/bin/) and the first complete moonshine-* folder in ~/.local/share/pawline/models/. Alternatives: whisper.cpp (whisper-cli + a ggml .bin model in that models folder) or PAWLINE_STT_CMD. All of it is offline; no online speech service is ever used.
 - Nothing remembered: history is off by default.
 - Wayland input problems: see docs/WAYLAND-SMOKE.md.
+
+## Commands added 2026-11-28
+
+- `did that work?` (also `what did you just do`, `action history`): lists the newest file changes Pawline
+  made, newest first, and reads the disk back for each one. Read-only: nothing is changed, nothing is
+  sent, and it says so. `undo all` still puts the newest one back.
+- `version` (also `what version is this`): the build version, and the plain fact that Pawline does not
+  update itself or check for updates in the background.
+- `remove llama server`: shows a card naming the exact folder Pawline installed and its size; only
+  Approve deletes it. Your own model files, settings and conversations are not touched.
+- Summon and stop keys: Pawline cannot grab keys on Wayland, so your desktop owns the shortcut and calls
+  `pawline --ctl show` or `pawline --ctl stop`. The niri binds are in `docs/HOTKEYS.md`.
+
+Settings has 13 rows (not 12): theme, text size, reduced motion, colour drift, speak replies, speech
+rate, voice, microphone block, offline mode, file changes, keep conversation, AI suggestions, and the
+screen and voice model files.

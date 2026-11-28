@@ -1260,6 +1260,19 @@ fn handle_text_inner(state: &mut UiState, input: &str) -> UiReply {
             // Terminal mode keeps no history file, so say so instead of pretending.
             return reply("delhist", "The app will list the saved conversation file and any archived copies and ask before deleting. (Terminal sessions keep no history file.)".into());
         }
+        // Version information (item 24). There is no update server and no background check, so this
+        // says so plainly instead of implying an updater exists.
+        let v_low = low.trim_end_matches(['?', '.', '!']).trim();
+        if matches!(v_low, "version" | "what version" | "what version is this" | "pawline version" | "which version") {
+            return reply(
+                "message",
+                format!(
+                    "This is Pawline {} (build {}). It does not update itself: nothing checks for updates in the background, and nothing is downloaded unless you say yes to a card. To update, replace the program with a newer build; your settings, saved conversations and model files live in your own folders and are not touched. Changes are listed in docs/CHANGELOG.md. Nothing was sent.",
+                    env!("CARGO_PKG_VERSION"),
+                    option_env!("PAWLINE_BUILD").unwrap_or("local")
+                ),
+            );
+        }
         // "did that work?" / action history: what the journal recorded, and what the disk says now.
         // Read-only: it never changes, undoes or sends anything.
         let ask_low = low.trim_end_matches(['?', '.', '!']).trim();
@@ -3566,6 +3579,22 @@ mod memory_tests {
             }
         }
         assert!(root.join("kp").exists(), "old context may not delete anything");
+    }
+
+    #[test]
+    fn the_version_answer_never_pretends_there_is_an_updater() {
+        let root = org_root("version");
+        let mut st = new_state(root.clone());
+        for p in ["version", "what version is this?", "pawline version", "which version"] {
+            let r = handle_text(&mut st, p);
+            assert_eq!(r.kind, "message", "{p}: {}", r.text);
+            assert!(r.text.contains("This is Pawline"), "{p}: {}", r.text);
+            assert!(r.text.contains("does not update itself"), "{p}: {}", r.text);
+            assert!(r.text.contains("Nothing was sent"), "{p}: {}", r.text);
+            assert!(st.pending.is_none(), "{p}: no card, nothing sent");
+        }
+        let names: Vec<String> = std::fs::read_dir(&root).unwrap().flatten().filter_map(|e| e.file_name().into_string().ok()).collect();
+        assert_eq!(names, vec!["Downloads"], "nothing created: {names:?}");
     }
 
     #[test]
