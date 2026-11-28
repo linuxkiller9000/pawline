@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 
 /// The llama.cpp release Pawline installs. Pinned: a moving target would change
 /// the checksum under the user's feet.
-pub const TAG: &str = "b12811";
+pub const TAG: &str = "b12830";
 
 /// Everything the card and the download need about one asset.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -37,10 +37,10 @@ pub fn candidate(os: &str, arch: &str) -> Option<Candidate> {
     if os == "linux" && (arch == "x86_64" || arch == "amd64") {
         Some(Candidate {
             tag: TAG,
-            asset: "llama-b12811-bin-ubuntu-x64.tar.gz",
-            url: "https://github.com/ggml-org/llama.cpp/releases/download/b12811/llama-b12811-bin-ubuntu-x64.tar.gz",
-            sha256: "d6129b610ad889c80545177a462f49b7960fbddecccdb82a176150a9f0cfede0",
-            bytes: 23_491_893,
+            asset: "llama-b12830-bin-ubuntu-x64.tar.gz",
+            url: "https://github.com/ggml-org/llama.cpp/releases/download/b12830/llama-b12830-bin-ubuntu-x64.tar.gz",
+            sha256: "2d6e382b82a2bbc242444ee4f84083e6927ad78d8cd637c351b4fd94f4aab5fe",
+            bytes: 23_522_743,
         })
     } else {
         None
@@ -78,7 +78,8 @@ pub fn find_existing(
     }
     if let Some(m) = model_file {
         if let Some(dir) = m.parent() {
-            for cand in [dir.join("llama-server"), dir.join("llama-b12811").join("llama-server")] {
+            // A hand-placed copy next to the model, in any of the release layouts Pawline has pinned.
+            for cand in [dir.join("llama-server"), dir.join(format!("llama-{TAG}")).join("llama-server"), dir.join("llama-b12811").join("llama-server")] {
                 if cand.is_file() {
                     return Some(cand);
                 }
@@ -274,8 +275,8 @@ mod tests {
     #[test]
     fn only_the_linux_cpu_build_is_offered_and_it_is_pinned() {
         let c = candidate("linux", "x86_64").expect("linux x86_64 has a build");
-        assert_eq!(c.tag, "b12811");
-        assert!(c.url.contains("llama-b12811-bin-ubuntu-x64.tar.gz"));
+        assert_eq!(c.tag, "b12830");
+        assert!(c.url.contains("llama-b12830-bin-ubuntu-x64.tar.gz"));
         assert!(c.url.starts_with("https://github.com/ggml-org/llama.cpp/releases/download/"));
         assert_eq!(c.sha256.len(), 64);
         assert!(c.bytes > 20_000_000 && c.bytes < 30_000_000);
@@ -290,7 +291,7 @@ mod tests {
         let t = card_text(&c, &home());
         assert!(t.contains("github.com/ggml-org/llama.cpp"));
         assert!(t.contains("22.4 MB"), "size in the card: {t}");
-        assert!(t.contains("/home/someone/.local/share/pawline/llama/b12811"));
+        assert!(t.contains("/home/someone/.local/share/pawline/llama/b12830"));
         assert!(t.contains("checked against a fixed sha256"), "the pin is named: {t}");
         assert!(t.contains("no root"));
         assert!(t.contains("Nothing is downloaded until you say yes"));

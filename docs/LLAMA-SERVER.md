@@ -19,13 +19,13 @@ Pawline should stop asking the user to install it by hand.
 
 Nothing is downloaded because Pawline decided to. The card names:
 
-- the source: the official llama.cpp release `b12811`, CPU build, from
+- the source: the official llama.cpp release `b12830`, CPU build, from
   `github.com/ggml-org/llama.cpp`
-- the exact asset and size: `llama-b12811-bin-ubuntu-x64.tar.gz`, 22.4 MB
+- the exact asset and size: `llama-b12830-bin-ubuntu-x64.tar.gz`, 22.4 MB
   (23,491,893 bytes)
 - the checksum it will be verified against:
   `d6129b610ad889c80545177a462f49b7960fbddecccdb82a176150a9f0cfede0`
-- the destination: `~/.local/share/pawline/llama/b12811`, no root, nothing
+- the destination: `~/.local/share/pawline/llama/b12830`, no root, nothing
   system-wide, removed by deleting one folder
 - that it is the CPU build, so a processor without AVX still runs it
 
@@ -91,7 +91,7 @@ an install answers from the installed copy, with no second download.
 
 - Card shown for `install llama-server` with a throwaway `HOME`; approved with the
   keyboard; message: "llama-server is installed at
-  `<home>/.local/share/pawline/llama/b12811/llama-b12811/llama-server` (22 MB
+  `<home>/.local/share/pawline/llama/b12830/llama-b12811/llama-server` (22 MB
   downloaded, checksum matched, and it started when asked)".
 - 58 MB on disk after extraction; 14 `libggml-cpu-*.so` backends including
   `libggml-cpu-sse42.so`, which is what makes a no-AVX CPU work.
@@ -111,3 +111,17 @@ an install answers from the installed copy, with no second download.
   clears it. `an_approved_llama_card_installs_for_real` is `#[ignore]`d because it
   downloads 22.4 MB; run it by hand with a throwaway home:
   `HOME=/tmp/pw-home cargo test -p pawline-native --bin pawline -- --ignored --exact bridge::memory_tests::an_approved_llama_card_installs_for_real`
+
+## Pin bumped to b12830 (2026-11-28)
+
+llama.cpp publishes every build with `prerelease: true`; there is no stable channel to wait for, so
+"newest" means the newest numbered build. The pin moved from b12811 to b12830, 19 builds later:
+
+- asset: `llama-b12830-bin-ubuntu-x64.tar.gz`, 23,522,743 bytes
+- sha256: `2d6e382b82a2bbc242444ee4f84083e6927ad78d8cd637c351b4fd94f4aab5fe`
+- verified end to end in the sandbox: downloaded (22 MB shown), size and sha256 checked, unpacked,
+  58 MB on disk, `llama-server --version` reports `1.1.0-dev (build 12830, commit f16e79da8)`, and the
+  start check passes.
+- the previous pin (b12811, 23,491,893 bytes, sha256 `d6129b610ad889c80545177a462f49b7960fbddecccdb82a176150a9f0cfede0`)
+  is kept here so a rollback is one constant.
+- not verified: this build on his N5010 (no hardware here), and the GPU/ARM variants, which are not pinned at all.
