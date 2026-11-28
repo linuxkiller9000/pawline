@@ -696,29 +696,39 @@ impl App {
     fn text_m(&mut self, pm: &mut Pixmap, s: &str, x: f32, base_y: f32, px: f32, c: (u8, u8, u8), clip: (f32, f32), mode: shape::Mode) {
         let laid = self.shaper.layout(s, px, mode);
         let (pw, ph) = (pm.width() as i32, pm.height() as i32);
+        // Borrow the pixel buffer once and take the glyph bitmap by reference, so a glyph pixel no
+        // longer takes a fresh `data_mut()` slice and a glyph is no longer cloned per frame. Measured
+        // honestly: this changed nothing a stopwatch can see in the debug build (33.5 -> 33.0 ms
+        // paint, sandbox, PAWLINE_PERF), because text covers little area; kept because it removes the
+        // per-glyph allocation, not because it was a win.
+        let sc = [c.0 as u32, c.1 as u32, c.2 as u32];
+        let d = pm.data_mut();
         for g in &laid.glyphs {
             let cx = x + g.x;
             let (m, bm) = {
                 let r = self.shaper.glyph(g.font, g.gid, px);
-                (r.0, r.1.clone())
+                (r.0, &r.1)
             };
+            let gx0 = cx.round() as i32 + m.xmin;
             let gy = base_y as i32 - m.height as i32 - m.ymin;
             for yy in 0..m.height as i32 {
                 let Y = gy + yy;
                 if Y < 0 || Y >= ph || (Y as f32) < clip.0 || (Y as f32) >= clip.1 {
                     continue;
                 }
+                let row = (yy as usize) * m.width;
                 for xx in 0..m.width as i32 {
-                    let a = bm[(yy as usize) * m.width + xx as usize] as u32;
-                    let X = cx.round() as i32 + m.xmin + xx;
-                    if a == 0 || X < 0 || X >= pw {
+                    let a = bm[row + xx as usize] as u32;
+                    if a == 0 {
+                        continue;
+                    }
+                    let X = gx0 + xx;
+                    if X < 0 || X >= pw {
                         continue;
                     }
                     let i = ((Y * pw + X) * 4) as usize;
-                    let d = pm.data_mut();
-                    let sc = [c.0, c.1, c.2];
                     for k in 0..3 {
-                        d[i + k] = ((sc[k] as u32 * a + d[i + k] as u32 * (255 - a)) / 255) as u8;
+                        d[i + k] = ((sc[k] * a + d[i + k] as u32 * (255 - a)) / 255) as u8;
                     }
                     d[i + 3] = 255;
                 }
