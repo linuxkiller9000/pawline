@@ -61,3 +61,20 @@ off by default and contains only plain chat lines. Nothing else Pawline writes i
 - No per-folder permissions, no runtime traffic audit on real hardware, Windows unverified.
 - The confinement is checked at planning time; there is no second canonicalization at execution time,
   so a symlink swapped in between the card and the click is not re-checked. Not measured, not claimed.
+
+## Logging review (item 21, 2026-11-28)
+
+What Pawline writes about itself, and what it does not:
+
+- **No logging framework and no log file.** Nothing calls a logger; there is no `env_logger`, no log
+  path, and no "debug log" the user can turn on.
+- **stderr is diagnostics only**: usage text, the PERF timing line (a duration and a boolean, no text),
+  the X11 event trace behind an explicit flag (which prints "key (symbol not logged)"), and start-up
+  errors. None of them prints the user's request, file contents or paths beyond the error itself.
+- **One temp file**: `pawline-runner-<pid>.log` in the temp folder holds the llama-server child's own
+  output so it does not flood the terminal. It is the model runner's text, not the user's request or
+  files, and it is overwritten on each run by pid.
+- **Errors are shown in the window**, in the reply bubble, not appended to a file.
+- Not covered: the child runner could in principle print a prompt it was given; that output is the
+  runner's own and is not inspected. A prompt is only sent when the user asks for a vision or screen
+  answer, after a card.
