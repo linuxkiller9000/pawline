@@ -1118,3 +1118,30 @@ is kept only as cleanup.
 No release-build number: the release binary in the tree is from 2026-11-27, before these changes, and
 a release rebuild of this crate does not fit in one sandbox run on one vCPU. Debug numbers are not a
 claim about his machine.
+
+## Release build of the same panel (2026-11-28, sandbox, Xvfb 1024x768)
+
+Same code as the debug measurements above (HEAD 67c4d95), built with
+`cargo build --release -p pawline-native --bin pawline` on this box (3 m 29 s, one vCPU,
+84,995,232 bytes), then run with `PAWLINE_PERF=1` under Xvfb:
+
+| measure | debug | release |
+|---|---|---|
+| paint per frame, typing | ~129 ms | 4.0-4.2 ms |
+| paint per frame, idle/initial | 128.2 ms | 1.3-1.5 ms |
+| present per frame | 8.2 ms | 0.5 ms |
+| time from exec to the window appearing | (not measured) | 16 ms |
+| RSS after start-up | 40,216 kB | 22,764 kB |
+| threads | 3 | 3 |
+| CPU ticks in 15 s idle | 0 | 0 |
+
+So the debug numbers were build-profile overhead, not an algorithm problem: the release panel
+repaints a full card in about 4.5 ms, which is comfortably under one frame of a 60 Hz refresh on this
+box. What this still does not say: this box is not his N5010 (an i3 M370 with two cores and no AVX),
+and headless Xvfb is not a compositor. It is a release-mode number on the sandbox, and it is the best
+this box can produce.
+
+A CI-built binary was also produced (build-native run 12, artifact `pawline-work-perf-67c4d95`,
+success) but could not be brought back into the sandbox: GitHub artifacts need an authenticated
+download and the cloud browser cannot hand files to this filesystem. The local release build above is
+what the numbers come from.
