@@ -153,6 +153,23 @@ fn split_marked(rest: &[Tok]) -> Option<(&[Tok], Option<&'static str>)> {
 /// The English command for an Arabic imperative, or None. `verb_ok` lets the typo path ask the same question about a fixed head word.
 fn command(t: &[Tok]) -> Option<String> {
     let t = skip_filler(t);
+    // Prefix location (11g): "في المستندات اعمل مجلد x". Only a KNOWN place, only a create command, and only when the
+    // rest carries no place of its own, so a location is never dropped or doubled.
+    if t.first().is_some_and(|x| matches!(x.1.as_str(), "في" | "داخل" | "جوه" | "جوا")) {
+        for k in 2..t.len() {
+            let words: Vec<String> = t[1..k].iter().map(|x| x.1.clone()).collect();
+            if let Some(p) = place_of(&words) {
+                if CREATE.contains(&t[k].1.as_str()) {
+                    let inner = command(&t[k..])?;
+                    if inner.starts_with("in ") {
+                        return None;
+                    }
+                    return Some(format!("in {p} {inner}"));
+                }
+            }
+        }
+        return None;
+    }
     let head = t.first()?.1.as_str();
     let rest = &t[1..];
     if CREATE.contains(&head) {

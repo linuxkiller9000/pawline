@@ -226,3 +226,14 @@ fn arabic_presentation_edits_become_the_english_edit_commands() {
     assert!(matches!(translate("غير عنوان الشريحة 3"), Outcome::Reply(_)));
     assert!(matches!(translate("احذف الشريحة 3 من الملف"), Outcome::Reply(_)));
 }
+
+/// 11g: a location in front of the command. Only a known place and only a create; anything else is not understood.
+#[test]
+fn prefix_location_is_understood_for_create_only() {
+    assert_eq!(cmd("في المستندات اعمل مجلد اسمه مشاريع"), "in Documents make a folder called مشاريع");
+    assert_eq!(cmd("في سطح المكتب أنشئ ملف باسم notes.txt"), "in Desktop make a file called notes.txt");
+    // a place on both ends, an unknown place, and a non-create command are never guessed
+    assert!(!matches!(translate("في المستندات اعمل مجلد اسمه x في التنزيلات"), Outcome::Command(_)));
+    assert!(!matches!(translate("في مكان غريب اعمل مجلد اسمه x"), Outcome::Command(_)));
+    assert!(!matches!(translate("في المستندات احذف الملف a.txt"), Outcome::Command(_)));
+}
