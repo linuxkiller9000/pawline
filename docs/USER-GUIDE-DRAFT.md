@@ -34,15 +34,15 @@ Files the user asks Pawline to create or move (documents, folders, decks) are th
 ## Build
 cargo build --release -p pawline-native (Linux, needs the native libraries of the AI engine; see README.md). The sandbox build needed pkg-config paths and a static engine library; exact environment is in docs/WAYLAND-SMOKE.md and the shipping notes. Windows: cross-build check only, never run.
 
-## Settings (the 12 rows, defaults first)
-Theme (Dusk/Ocean/Forest/Rose/Contrast - Contrast is the high-contrast one), Colours drift (on), Reduced motion (off; pauses drift whatever its switch says), Speak replies aloud (off), Text size (100/125/150%), Offline mode (off; Pawline's own online requests only, not apps you open), Microphone (allowed; BLOCKED records nothing), Keep conversation on this computer (OFF), AI suggestions (on; the small embedded local model, never the network), Speech rate (normal), File changes (allowed; BLOCKED = read-only, no card and no change), Voice (engine default; espeak voices only). The settings file holds only these switches, no message text. "reset settings" restores text size, theme, drift, spoken replies and voice; it does not touch offline mode, the microphone block, the saved-conversation switch, reduced motion or the file-changes block, and it deletes nothing.
+## Settings (the 13 rows, defaults first)
+Theme (Dusk/Ocean/Forest/Rose/Contrast - Contrast is the high-contrast one), Colours drift (on), Reduced motion (off; pauses drift whatever its switch says), Speak replies aloud (off), Text size (100/125/150%), Offline mode (off; Pawline's own online requests only, not apps you open), Microphone (allowed; BLOCKED records nothing), Keep conversation on this computer (OFF), AI suggestions (on; the small embedded local model, never the network), Speech rate (normal), File changes (allowed; BLOCKED = read-only, no card and no change), Voice (engine default; espeak voices only), Screen model file and Voice model file (where the GGUF and speech model live; Enter picks a file). The settings file holds only these switches, no message text. "reset settings" restores text size, theme, drift, spoken replies and voice; it does not touch offline mode, the microphone block, the saved-conversation switch, reduced motion or the file-changes block, and it deletes nothing.
 Keyboard: Ctrl+, opens and closes Settings (Up/Down choose, Enter applies). Ctrl+C copies the last reply (clicking a reply copies it), Ctrl+V pastes, Ctrl+R replies to a message. `copy the conversation` copies the whole chat to the clipboard; `copy the last 5 messages` copies a tail. The copied text is plain lines ("You: ..." / "Pawline: ..."), taken from what is on screen; nothing is sent anywhere.
 
 ## Offline
 The app works without a network for local features. Anything online asks first with a disclosure card. The software offline gate is not a firewall. Per-route privacy statements are in docs/SECURITY-AUDIT.md; not a blanket claim.
 
 ## Platforms and limits
-Verified: headless sway/Wayland and an X11 virtual display in the sandbox. UNVERIFIED: KDE, XFCE, niri, real GPU, fractional scale, multi-monitor, orb drag, paste into Pawline, Windows, and the user's N5010.
+Verified in the sandbox: headless sway/Wayland, an X11 virtual display, and headless XFCE and KDE on X11 (docs/MASTER-CHECKLIST.md row 23). UNVERIFIED: niri, KDE Wayland, real GPU, fractional scale, multi-monitor, orb drag, paste into Pawline, Windows, and the user's N5010.
 Dependency warnings visible (unmaintained, no fix available): rustybuzz 0.20.1 RUSTSEC-2026-0206, ttf-parser 0.25.1 RUSTSEC-2026-0192.
 
 ## Troubleshooting (draft)
@@ -55,6 +55,15 @@ Dependency warnings visible (unmaintained, no fix available): rustybuzz 0.20.1 R
      `mv sherpa-onnx-moonshine-tiny-en-int8 moonshine-tiny-en-int8`
   Pawline finds sherpa-onnx-offline on PATH (or ~/.local/share/pawline/sherpa/bin/) and the first complete moonshine-* folder in ~/.local/share/pawline/models/. Alternatives: whisper.cpp (whisper-cli + a ggml .bin model in that models folder) or PAWLINE_STT_CMD. All of it is offline; no online speech service is ever used.
 - Nothing remembered: history is off by default.
+- "I checked the result on disk and it does not match what I just said": Pawline reported a step and then
+  could not see it on disk. Nothing else was changed. Say `did that work?` for the detail, and `undo all`
+  if the step should be put back. This is the check doing its job, not a second action.
+- "remove llama server" says there is nothing at the folder: Pawline never installed one under that home
+  folder. Nothing was removed. The install card can download it again if you want it.
+- A confirm card is on screen and you do not want the action: press `Cancel` (it starts focused). Typing
+  "no" or "yes" never approves a card; only the buttons and Enter on the focused button do.
+- `version` says which build you have and reminds you that nothing updates itself in the background.
+
 - Wayland input problems: see docs/WAYLAND-SMOKE.md.
 
 ## Commands added 2026-11-28
