@@ -30,7 +30,7 @@ Legend: DONE = done for the scope written, not hardware-verified. PARTIAL = some
 | 16 | AI reliability | section 19 | OPEN (parts exist) |
 | 17 | Filesystem safety stress testing | section 20 | PARTIAL: stress slice 1, gap list, slice 3, and undo-after-external-change coverage (slice 4, 2026-11-28) |
 | 18 | Performance and resource management | section 21 | OPEN |
-| 19 | Conversation management | section 22 | OPEN |
+| 19 | Conversation management | section 22 | DONE for tested Linux scope: new/clear conversation, opt-in persistence, named conversations, switch, list, search, export, delete one and delete all (each with its own card), the view cap with an honest drop note, and a test that old context cannot act |
 | 20 | Settings and customization | section 23 | OPEN |
 | 21 | Security audit | section 26 | OPEN |
 | 22 | Windows compatibility | old 8 | PARTIAL: builds, never run (runtime gate) |
@@ -118,8 +118,14 @@ Status: OPEN. No measured numbers exist yet; none will be claimed before they ar
 - Ability to forget or delete conversations.
 - Context limits and handling of long conversations.
 - Prevent old context from causing unintended actions in new conversations.
-Status: OPEN, partly started in priority 9: a few recent lines are kept in memory only, "forget our chat" clears them, and conversation context never
-creates an action (a polite request becomes a pick that still needs sending and a confirm card). Persistence needs the explicit controls above.
+Status: DONE for tested Linux scope (2026-11-28). Exists: "new conversation" / "new chat" / "forget our chat" (memory-only lines cleared, view cleared, and
+every open card's plan dropped - a pending plan used to survive the clear, fixed at 1e17b82), opt-in conversation file off by default, named conversations,
+"switch to conversation X" with a card, "list conversations", "search history for X", "export history", "delete conversation N" and "delete saved history"
+(each with its own confirm card), a 200-bubble view cap that says what it dropped and never claims a bubble it did not drop, and the history file's own
+newest-100 limit. Old lines can never act: context is text only, a suggestion is a pick that still needs sending, and typing never approves a card.
+Tests: bridge `new_conversation_never_creates_a_file`, `a_card_open_before_a_new_conversation_cannot_run_after_it`, the list/delete/name/switch tests, and
+view_cap_tests. Limits: crash recovery of a conversation and a pending card is item 15 and still needs the user's decision; nothing here was tested on his
+machine or on Windows.
 
 ## 20. Settings and customization (user section 23)
 - Proper settings screen.

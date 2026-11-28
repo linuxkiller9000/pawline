@@ -38,12 +38,24 @@ Ported to `pawline-core/src/verify.rs` (design, rewritten in Rust, no Python cop
 - Difference from theirs: no confidence score. A file either is there or is not; a made-up percentage
   would be a claim Pawline cannot back.
 
+### Adopted: risk tiers (`src/jarvis/policy.py`)
+
+Ported to `pawline-core/src/policy.rs` (design, rewritten in Rust):
+- Their model: T0 observe / T1 reversible / T2 consequential / T3 destructive, decided in the core,
+  never by the model and never by the UI. Pawline now classifies every operation the same way, and
+  `Operation::needs_confirmation` follows from the tier instead of a hand-maintained list.
+- What this buys: the classification is an exhaustive match, so a new operation cannot be added
+  without deciding its tier. Before this, a new operation that nobody added to the old list would
+  have run without a card.
+- Tests: one of every operation is classified, the confirmation rule is checked against the tier for
+  all of them, a delete is the only destructive tier and always asks, and reads / creates / copy /
+  rename stay card-free (today's behaviour, now pinned).
+- Not adopted: taint tracking (once a run reads outside content, everything asks) and session grants
+  with an autonomy mode. Pawline has no autonomy modes and no session grants: every consequential or
+  destructive step already asks, so the extra machinery would have nothing to switch off.
+
 ### Not adopted (yet), with the reason
 
-- `policy.py` risk tiers (T0 observe / T1 reversible / T2 consequential / T3 destructive) and taint
-  tracking: the model is worth having, but Pawline already asks before every file change and never lets
-  typing approve a card, so the tier table would restate existing behaviour until it drives something.
-  Next step: use it to make "destructive always needs a click, even with a session grant" explicit.
 - `hotkeys.py` global hotkeys: theirs use Win32 RegisterHotKey / macOS Carbon. The Linux equivalent is
   an X11 key grab on the root window, which is a real change to Pawline's event loop, not a port.
 - `tools/action_history_tools.py` queryable action history: Pawline has the undo journal and saved

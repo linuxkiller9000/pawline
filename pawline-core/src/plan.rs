@@ -208,12 +208,11 @@ impl Operation {
     }
 
     /// Destructive or hard-to-undo operations need explicit user confirmation.
+    /// Every consequential or destructive operation asks first. The rule itself lives in
+    /// `crate::policy` (risk tiers, adopted from JARVIS - docs/REUSE.md), so a new operation gets
+    /// its tier decided by an exhaustive match before it can reach this point.
     pub fn needs_confirmation(&self) -> bool {
-        matches!(
-            self,
-            Operation::Delete { .. } | Operation::Move { .. } | Operation::Shrink { .. } | Operation::Deck { .. } | Operation::DeckDraft { .. } | Operation::DeckText { .. } | Operation::SetWallpaper { .. }
-                | Operation::Undo { .. } | Operation::OpenApp { .. } | Operation::GenerateImage { .. } | Operation::AskOnline { .. } | Operation::ChatOnline { .. } | Operation::Search { .. } | Operation::Weather { .. }
-        )
+        crate::policy::needs_confirmation(self)
     }
 }
 

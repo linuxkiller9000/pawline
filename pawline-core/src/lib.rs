@@ -32,6 +32,7 @@ pub mod netgate;
 pub mod organize;
 pub mod plan;
 pub mod pending;
+pub mod policy;
 pub mod platform;
 pub mod planmem;
 pub mod providers;
