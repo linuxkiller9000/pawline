@@ -1088,3 +1088,33 @@ the 56 seconds. Tried: image_max_tokens=64 (no fewer slices, worse answers);
 -O3 (already the Release default, no change); LTO (builds, does not link into the
 crate). Threads are the untested lever: one vCPU here, two cores on his machine,
 and a distro llama-server uses both.
+
+## Frame cost of the panel (2026-11-28, sandbox, debug build, Xvfb 1024x768)
+
+Measured with `PAWLINE_PERF=1`, which now prints `paint_ms`, `bg_ms` and `present_ms` per frame.
+The old checklist note guessed that long input made redraws slow. It does not:
+
+| input length | paint | present | frame |
+|---|---|---|---|
+| 40 characters | 129.4 ms | 8.2 ms | 137.6 ms |
+| 940 characters | 128.6 ms | 8.2 ms | 136.8 ms |
+
+Of that paint, 93.9 ms was the background gradient, re-evaluated per pixel on every frame. The
+gradient depends only on size, theme and drift phase, so it is now built once and copied, with the
+phase quantised to 250 ms (the drift is far too slow for that to show):
+
+| | paint | bg on a hit | present |
+|---|---|---|---|
+| before | 128.2 ms | 93.9 ms | 8.2 ms |
+| after | 33.5 ms | 0.0 ms | 8.2 ms |
+
+Same typing window: 22 frames completed before, 44 after.
+
+What is left is area-proportional: the collapsed orb window paints in 0.9 ms, the expanded card in
+33 ms, so the remaining cost is tiny-skia's antialiased path fills, not the app's own loops. Hoisting
+the text loop's per-pixel slice and per-glyph clone changed nothing measurable (33.5 -> 33.0 ms) and
+is kept only as cleanup.
+
+No release-build number: the release binary in the tree is from 2026-11-27, before these changes, and
+a release rebuild of this crate does not fit in one sandbox run on one vCPU. Debug numbers are not a
+claim about his machine.
